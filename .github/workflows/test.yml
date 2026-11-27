@@ -1,0 +1,64 @@
+name: Test
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Install RTK
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/rtk-ai/rtk/refs/heads/master/install.sh | sh
+          rtk --version
+
+      - name: Run PreToolUse tests
+        run: |
+          cd hooks
+          node pretooluse-rtk.test.cjs || npx vitest run pretooluse-rtk.test.cjs
+
+      - name: Run PostToolUse tests
+        run: |
+          cd hooks
+          node posttooluse-insight.test.cjs || npx vitest run posttooluse-insight.test.cjs
+
+      - name: Run integration tests
+        run: |
+          cd hooks
+          npx vitest run integration.test.mjs
+
+      - name: Run TypeScript extension tests
+        run: npx vitest run rtk-extension.test.ts
+
+      - name: Verify hook scripts are executable
+        run: |
+          test -x hooks/pretooluse-rtk.cjs && echo "✓ pretooluse-rtk.cjs is executable"
+          test -x hooks/posttooluse-insight.cjs && echo "✓ posttooluse-insight.cjs is executable"
+          test -x scripts/rtk-check.sh && echo "✓ rtk-check.sh is executable"
+          test -x scripts/rtk-rewrite.sh && echo "✓ rtk-rewrite.sh is executable"
+          test -x scripts/rtk-setup.sh && echo "✓ rtk-setup.sh is executable"
+
+      - name: Test fail-open behavior
+        run: |
+          # Hooks should never exit non-zero
+          echo '{}' | node hooks/pretooluse-rtk.cjs
+          echo $?
+          echo '{}' | node hooks/posttooluse-insight.cjs
+          echo $?

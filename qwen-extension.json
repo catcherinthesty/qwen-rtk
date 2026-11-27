@@ -1,0 +1,55 @@
+{
+  "name": "rtk",
+  "version": "1.0.0",
+  "displayName": "RTK (Rust Token Killer)",
+  "description": "Compresses CLI command output before Qwen Code reads it, cutting tokens and cost. Intercepts RunCommand tool calls and rewrites supported commands through RTK.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "RunCommand",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${extensionId}/hooks/pretooluse-rtk.cjs"],
+            "name": "rtk-PreToolUse-rewrite",
+            "description": "Rewrite shell commands through RTK for token compression",
+            "timeout": 10000,
+            "statusMessage": "Checking RTK compression..."
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "RunCommand",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${extensionId}/hooks/posttooluse-insight.cjs"],
+            "name": "rtk-PostToolUse-insight",
+            "description": "Report token savings after RTK-compressed commands",
+            "timeout": 10000,
+            "statusMessage": "Checking RTK savings..."
+          }
+        ]
+      }
+    ]
+  },
+  "settings": [
+    {
+      "name": "QWEN_RTK_ENABLED",
+      "description": "Enable RTK command rewriting (default: true)",
+      "envVar": "QWEN_RTK_ENABLED",
+      "type": "string"
+    },
+    {
+      "name": "QWEN_RTK_SKIP_COMMANDS",
+      "description": "Space-separated commands to skip (e.g., 'vim ssh')",
+      "envVar": "QWEN_RTK_SKIP_COMMANDS",
+      "type": "string"
+    }
+  ],
+  "contextFileName": ["QWEN.md", "README.md"]
+}
