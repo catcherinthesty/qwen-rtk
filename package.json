@@ -1,0 +1,82 @@
+{
+  "name": "@qwen-rtk/qwen-rtk",
+  "version": "1.0.0",
+  "description": "RTK (Rust Token Killer) extension for Qwen Code — compress CLI command output before your agent reads it",
+  "type": "module",
+  "main": "./rtk-extension.ts",
+  "types": "./rtk-extension.ts",
+  "scripts": {
+    "check": "bash scripts/rtk-check.sh",
+    "setup": "bash scripts/rtk-setup.sh",
+    "rewrite": "bash scripts/rtk-rewrite.sh",
+    "test": "vitest run",
+    "test:pretooluse": "node hooks/pretooluse-rtk.test.cjs",
+    "test:posttooluse": "node hooks/posttooluse-insight.test.cjs",
+    "test:integration": "node hooks/integration.test.mjs"
+  },
+  "keywords": [
+    "rtk",
+    "token",
+    "compression",
+    "cli",
+    "qwen-code",
+    "extension",
+    "rust-token-killer",
+    "agent",
+    "ai-coding"
+  ],
+  "author": {
+    "name": "John Heinen",
+    "email": "ryecatcher15@gmail.com",
+    "url": "https://github.com/catcherinthesty"
+  },
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/catcherinthesty/qwen-rtk",
+  "repository": {
+    "type": "git",
+    "url": "git+ssh://git@git.catcherinthesty.com:2222/catcherinthesty/qwen-rtk.git",
+    "directory": "qwen-code/extensions/rtk"
+  },
+  "bugs": {
+    "url": "https://github.com/catcherinthesty/qwen-rtk/issues"
+  },
+  "qwenCodeExtension": {
+    "hooks": {
+      "PreToolUse": [
+        {
+          "name": "rtk-rewrite-command",
+          "description": "Rewrite shell commands through RTK for token compression",
+          "matcher": "RunCommand"
+        }
+      ],
+      "PostToolUse": [
+        {
+          "name": "rtk-report-savings",
+          "description": "Report token savings after RTK-compressed commands",
+          "matcher": "RunCommand"
+        }
+      ]
+    },
+    "settings": {
+      "QWEN_RTK_ENABLED": {
+        "type": "boolean",
+        "default": true,
+        "description": "Enable RTK command rewriting"
+      },
+      "QWEN_RTK_SKIP_COMMANDS": {
+        "type": "string",
+        "default": "",
+        "description": "Space-separated list of commands to skip"
+      }
+    }
+  },
+  "dependencies": {
+    "rtk": ">=0.40.0"
+  },
+  "peerDependencies": {
+    "qwen-code": ">=1.0.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
