@@ -19,7 +19,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: 'npm'
 
       - name: Install dependencies
         run: npm install
@@ -30,14 +29,10 @@ jobs:
           rtk --version
 
       - name: Run PreToolUse tests
-        run: |
-          cd hooks
-          node pretooluse-rtk.test.cjs || npx vitest run pretooluse-rtk.test.cjs
+        run: node hooks/pretooluse-rtk.test.cjs
 
       - name: Run PostToolUse tests
-        run: |
-          cd hooks
-          node posttooluse-insight.test.cjs || npx vitest run posttooluse-insight.test.cjs
+        run: node hooks/posttooluse-insight.test.cjs
 
       - name: Run integration tests
         run: |

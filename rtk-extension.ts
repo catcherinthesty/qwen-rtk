@@ -1,13 +1,15 @@
 /**
  * RTK Extension for Qwen Code
  *
- * This module is the entry point for the RTK extension. It registers hooks
- * that intercept Qwen Code's tool execution and rewrite commands through RTK
- * (Rust Token Killer) for token compression.
+ * Reference implementation of the RTK extension's hook logic. The shipped
+ * extension is manifest-driven (see qwen-extension.json and hooks/*.cjs);
+ * this module exposes the same decision logic as pure, unit-testable
+ * functions.
  *
- * The extension uses Qwen Code's hook system:
- * - PreToolUse: Rewrites run_shell_command calls through RTK
- * - PostToolUse: Reports savings summaries
+ * The @qwen-code/qwen-code package ships as a private CLI bundle with no
+ * importable module entry point, so the hook contract types below are
+ * defined locally to mirror the manifest hook schema. Keep them in sync
+ * with the schema documented in design.md.
  *
  * Exports pure functions for unit testing:
  * - `isRtkAvailable`
@@ -16,11 +18,58 @@
  * - `buildRewriteOutput`
  * - `wasRewrittenByRtk`
  * - `getRtkSavings`
+ * - `shouldRewriteWithRtk`
+ * - `getHooks`
+ * - `getExtensionConfig`
  */
 
-import type { HookDefinition } from '@qwen-code/qwen-code-core/hooks/types.js';
-import { HookEventName, HookType } from '@qwen-code/qwen-code-core/hooks/types.js';
 import { execSync } from 'node:child_process';
+
+// --- Hook contract types (local mirror of Qwen Code's manifest hook schema) ---
+
+export const HookEventName = {
+  PreToolUse: 'PreToolUse',
+  PostToolUse: 'PostToolUse',
+} as const;
+
+export const HookType = {
+  Command: 'command',
+  Function: 'function',
+} as const;
+
+export interface HookResult {
+  continue: boolean;
+  decision?: 'allow' | 'deny' | 'ask';
+  reason?: string;
+  hookSpecificOutput?: Record<string, unknown>;
+}
+
+export interface FunctionHook {
+  type: typeof HookType.Function;
+  name: string;
+  description?: string;
+  callback: (
+    input: Record<string, unknown>,
+    context?: Record<string, unknown>,
+  ) => HookResult | Promise<HookResult>;
+  errorMessage?: string;
+  timeout?: number;
+}
+
+export interface HookDefinition {
+  matcher?: string;
+  sequential?: boolean;
+  hooks: FunctionHook[];
+}
+
+// --- Helpers ---
+
+/** Normalize execSync output to a string (mocks may hand back a Buffer). */
+function toText(result: unknown): string {
+  if (typeof result === 'string') return result;
+  if (Buffer.isBuffer(result)) return result.toString('utf-8');
+  return String(result ?? '');
+}
 
 // --- Pure Functions (exported for testing) ---
 
@@ -29,7 +78,10 @@ import { execSync } from 'node:child_process';
  */
 export function isRtkAvailable(): boolean {
   try {
-    execSync('rtk --help', { stdio: ['ignore', 'ignore', 'ignore'], timeout: 5000 });
+    execSync('rtk --help', {
+      stdio: ['ignore', 'ignore', 'ignore'],
+      timeout: 5000,
+    });
     return true;
   } catch {
     return false;
@@ -38,20 +90,37 @@ export function isRtkAvailable(): boolean {
 
 /**
  * Check if RTK supports rewriting the given command.
+ * Delegates to `rtk hook check`, which prints the rewritten command
+ * (prefixed with `rtk `) when supported, or a "no rewrite" message otherwise.
  */
 export function rtkSupportsCommand(cmd: string): boolean {
   try {
     const parts = cmd.trim().split(/\s+/);
-    const result = execSync(`rtk hook check ${parts.map(p => `'${p}'`).join(' ')}`, {
+    const result = execSync(`rtk hook check ${parts.map((p) => `'${p}'`).join(' ')}`, {
       encoding: 'utf-8',
       stdio: ['ignore', 'pipe', 'ignore'],
       timeout: 5000,
     });
-    return result.trim().startsWith('rtk ');
+    return toText(result).trim().startsWith('rtk ');
   } catch {
     return false;
   }
 }
+
+// Commands that must never be rewritten (interactive sessions, credential
+// prompts, streaming flags). Bare entries match the command alone; prefix
+// entries match when followed by more tokens.
+const INTERACTIVE_PREFIXES = [
+  'vim ', 'vi ', 'nano', 'emacs', 'less ', 'more ', 'top ', 'htop ',
+  'ssh', 'sudo', 'su ', 'passwd',
+  'python -i', 'node -e', 'node -i',
+  'curl -', 'wget -',
+];
+
+const INTERACTIVE_BARE = [
+  'vim', 'vi', 'nano', 'emacs', 'less', 'more', 'top', 'htop',
+  'ssh', 'sudo', 'su', 'passwd',
+];
 
 /**
  * Determine if a command should be rewritten through RTK.
@@ -59,14 +128,8 @@ export function rtkSupportsCommand(cmd: string): boolean {
 export function shouldRewrite(cmd: string): boolean {
   const trimmed = cmd.trim();
   if (!trimmed || trimmed.startsWith('rtk ')) return false;
-
-  const interactive = [
-    'vim ', 'vi ', 'nano', 'emacs', 'less ', 'more ', 'top ', 'htop ',
-    'ssh', 'sudo', 'su ', 'passwd', 'chsh',
-    'python -i', 'node -e', 'node -i',
-    'curl -', 'wget -',
-  ];
-  for (const pattern of interactive) {
+  if (INTERACTIVE_BARE.includes(trimmed)) return false;
+  for (const pattern of INTERACTIVE_PREFIXES) {
     if (trimmed.startsWith(pattern)) return false;
   }
   return true;
@@ -92,11 +155,11 @@ export function wasRewrittenByRtk(toolInput: unknown): boolean {
  */
 export function getRtkSavings(): string | null {
   try {
-    const result = execSync('rtk gain --history 2>/dev/null', {
+    const result = execSync('rtk gain --history', {
       encoding: 'utf-8',
       timeout: 10000,
     });
-    const lines = result.trim().split('\n');
+    const lines = toText(result).trim().split('\n');
     for (const line of lines) {
       const l = line.toLowerCase();
       if (l.includes('saved') || l.includes('tokens') || l.includes('%')) {
@@ -126,46 +189,6 @@ export function shouldRewriteWithRtk(command: string): { rewrite: boolean; reaso
 }
 
 /**
- * Check if RTK is available on PATH.
- */
-function isRtkAvailable(): boolean {
-  try {
-    const { execSync } = require('node:child_process');
-    execSync('rtk --version', {
-      stdio: ['ignore', 'ignore', 'ignore'],
-      timeout: 5000,
-    });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Get the list of commands RTK supports for rewriting.
- * Returns an empty array if RTK is not available.
- */
-function getRtkSupportedCommands(): string[] {
-  if (!isRtkAvailable()) {
-    return [];
-  }
-  try {
-    const { execSync } = require('node:child_process');
-    const output = execSync('rtk discover --json 2>/dev/null', {
-      stdio: ['ignore', 'pipe', 'ignore'],
-      timeout: 10000,
-    }).toString();
-    const parsed = JSON.parse(output);
-    if (Array.isArray(parsed)) {
-      return parsed.map((item: { command?: string }) => item.command || '');
-    }
-  } catch {
-    // Fallback to empty list
-  }
-  return [];
-}
-
-/**
  * Build the hook definitions for this extension.
  * These hooks will be registered with Qwen Code's HookSystem.
  */
@@ -183,71 +206,45 @@ export function getHooks(): Record<string, HookDefinition[]> {
           name: 'rtk-pretooluse-rewrite',
           description:
             'Rewrite shell commands through RTK for token compression',
-          callback: async (input, context) => {
+          callback: async (input) => {
             // Only process run_shell_command tool calls
-            if (
-              typeof input.tool_name !== 'string' ||
-              input.tool_name !== 'run_shell_command'
-            ) {
+            if (input.tool_name !== 'run_shell_command') {
               return { continue: true };
             }
 
-            const toolInput = input.tool_input as Record<string, unknown>;
-            const command = toolInput['command'] as string | undefined;
+            const toolInput = input.tool_input;
+            if (typeof toolInput !== 'object' || toolInput === null) {
+              return { continue: true };
+            }
 
-            if (!command || typeof command !== 'string') {
+            const fields = toolInput as Record<string, unknown>;
+            const command = fields['command'];
+            if (typeof command !== 'string') {
               return { continue: true };
             }
 
             // Skip if already rewritten by RTK
-            if ((toolInput['_rtkRewritten'] as boolean) === true) {
+            if (fields['_rtkRewritten'] === true) {
               return { continue: true };
             }
 
-            // Skip interactive or special commands
-            const skipPatterns = [
-              'vim', 'vi', 'nano', 'emacs', 'less', 'more', 'top',
-              'ssh', 'sudo', 'su ', 'passwd',
-              'rtk ',
-            ];
-            for (const pattern of skipPatterns) {
-              if (command.trim().startsWith(pattern)) {
-                return { continue: true };
-              }
-            }
-
-            // Check if RTK supports this command
-            if (!isRtkAvailable()) {
+            const decision = shouldRewriteWithRtk(command);
+            if (!decision.rewrite) {
               return { continue: true };
             }
 
-            // Delegate to RTK for the rewrite decision
-            try {
-              const { execSync } = require('node:child_process');
-              const baseCmd = command.trim().split(/\s+/)[0]!;
-              const result = execSync(
-                `rtk hook check ${JSON.stringify(baseCmd)} 2>/dev/null`,
-                { stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000 },
-              );
-
-              // If RTK supports the command, rewrite it
-              if (result.toString().trim() !== '') {
-                toolInput['command'] = `rtk ${command}`;
-                toolInput['_rtkRewritten'] = true;
-                return {
-                  continue: true,
-                  decision: 'allow',
-                  reason: `rewritten through RTK`,
-                  hookSpecificOutput: {
-                    updatedInput: toolInput,
-                  },
-                };
-              }
-            } catch {
-              // RTK check failed — pass through unchanged
-            }
-
-            return { continue: true };
+            return {
+              continue: true,
+              decision: 'allow',
+              reason: decision.reason,
+              hookSpecificOutput: {
+                updatedInput: {
+                  ...fields,
+                  command: buildRewriteOutput(command),
+                  _rtkRewritten: true,
+                },
+              },
+            };
           },
           errorMessage: 'RTK hook failed — command passes through unchanged',
           timeout: 10000,
@@ -266,41 +263,27 @@ export function getHooks(): Record<string, HookDefinition[]> {
           type: HookType.Function,
           name: 'rtk-posttooluse-insight',
           description: 'Report RTK token savings after compressed commands',
-          callback: async (input, context) => {
-            const toolInput = input.tool_input as Record<string, unknown>;
+          callback: async (input) => {
+            const toolInput = input.tool_input;
             if (
               typeof toolInput !== 'object' ||
               toolInput === null ||
-              (toolInput['_rtkRewritten'] as boolean) !== true
+              (toolInput as Record<string, unknown>)._rtkRewritten !== true
             ) {
               return { continue: true };
             }
 
-            // Command was rewritten through RTK — try to get savings info
-            try {
-              const { execSync } = require('node:child_process');
-              const result = execSync('rtk gain --history --limit 1', {
-                stdio: ['ignore', 'pipe', 'ignore'],
-                timeout: 10000,
-              }).toString();
-
-              const savingsLine = result
-                .trim()
-                .split('\n')
-                .pop();
-
-              if (savingsLine && savingsLine.trim()) {
-                return {
-                  continue: true,
-                  decision: 'allow',
-                  reason: 'RTK compression active',
-                  hookSpecificOutput: {
-                    additionalContext: `💡 RTK saved tokens on this command. ${savingsLine.trim()}`,
-                  },
-                };
-              }
-            } catch {
-              // RTK not available or failed — silently pass through
+            // Command was rewritten through RTK — report savings if available
+            const savings = getRtkSavings();
+            if (savings) {
+              return {
+                continue: true,
+                decision: 'allow',
+                reason: 'RTK compression active',
+                hookSpecificOutput: {
+                  additionalContext: `💡 RTK saved tokens on this command. ${savings}`,
+                },
+              };
             }
 
             return { continue: true };
@@ -326,7 +309,7 @@ export function getExtensionConfig(): {
 } {
   return {
     name: 'rtk',
-    version: '1.0.0',
+    version: '1.0.2',
     hooks: getHooks(),
   };
 }

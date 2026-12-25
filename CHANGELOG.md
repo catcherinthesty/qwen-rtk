@@ -31,6 +31,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.0.2] — 2026-12-25
+
+### Fixed
+- **`rtk-extension.ts` imported a phantom package**: `@qwen-code/qwen-code-core` does not exist, and the real `@qwen-code/qwen-code` package is a private CLI bundle with no importable entry point. The module is now self-contained — local hook-contract types mirror the manifest schema — so it compiles and its tests run
+- **Duplicate `isRtkAvailable` declaration** (one exported, one private) — a hard TypeScript error; deduplicated to the exported function
+- **Buffer/string handling**: `execSync` results are normalized before `.trim()`; the previous code crashed on Buffer returns (as the test mocks produce)
+- **`shouldRewrite` missed bare interactive commands** (`top`, `htop`, `vi`, …): trailing-space patterns never matched the bare command; bare-word matching added
+- **PreToolUse reference callback** checked only the first token against `rtk hook check`; it now delegates to the tested `shouldRewriteWithRtk`/`buildRewriteOutput` pure functions
+- **Unix-only `2>/dev/null`** redirects inside `execSync` calls removed (they break on Windows cmd); `require()` calls in the ESM module replaced with the top-level import; dead `getRtkSupportedCommands` helper removed
+- **CI**: `cache: 'npm'` removed from the test workflow (no lockfile is committed — `.gitignore` excludes it); `vitest` is now a declared devDependency (the `test` script referenced it undeclared)
+- **`integration.test.mjs`**: TypeScript syntax (`interface`, parameter annotations, `as const`) removed — vitest collects it as a `.mjs` file, which must be valid JavaScript
+- **`.cjs` hook tests used `describe`/`it` without importing them** — they only ran under vitest with `globals: true` (which no config sets), so the documented `node <test>` invocation and the npm scripts both failed; they now require `describe`/`it` from `node:test` and run under plain node. The CI `|| npx vitest` fallback steps were replaced with direct `node` invocations
+- **vitest collection**: a new `vitest.config.ts` limits vitest to `*.test.ts`/`*.test.mjs` (the `.cjs` suites are plain node scripts run via the `test:*` npm scripts), so `npm test` passes
+- **`plugin.json`**: removed `"shell": "bash"` (the hooks invoke `node` directly); added the PostToolUse hook entry the description promises
+- **`package.json`**: `repository.url` now points at GitHub instead of the internal Gitea host; stale monorepo `repository.directory` removed; `peerDependencies` on `@qwen-code/qwen-code` removed — the package has no importable entry point, and npm auto-installs peers, so every `npm install` would pull the entire CLI for an extension that imports nothing from it
+
+### Changed
+- Version bumped to 1.0.2 across `package.json`, `qwen-extension.json`, `plugin.json`, and `getExtensionConfig()`
+
+---
+
 ## [1.0.1] — 2026-12-25
 
 ### Fixed
