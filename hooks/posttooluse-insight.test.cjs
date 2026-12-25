@@ -36,7 +36,7 @@ function runHook(payload) {
  */
 function makeRunCommandInput(command, extras = {}) {
   return {
-    tool_name: 'RunCommand',
+    tool_name: 'run_shell_command',
     tool_input: {
       command,
       description: 'test',
@@ -97,7 +97,7 @@ describe('PostToolUse Hook — input validation', () => {
 
   it('passes through when tool_input is null', () => {
     const output = runHook({
-      tool_name: 'RunCommand',
+      tool_name: 'run_shell_command',
       tool_input: null,
       permission_mode: 'yolo',
       session_id: 'test',
@@ -175,7 +175,7 @@ describe('PostToolUse Hook — savings output structure', () => {
     // But the hook should never throw — it should silently exit.
     const result = spawnSync('node', [HOOK_PATH], {
       input: JSON.stringify({
-        tool_name: 'RunCommand',
+        tool_name: 'run_shell_command',
         tool_input: { _rtkRewritten: true, command: 'git status' },
         permission_mode: 'yolo',
         session_id: 'test',
@@ -213,7 +213,7 @@ describe('PostToolUse Hook — edge cases', () => {
 
   it('handles command with null tool_input', () => {
     const output = runHook({
-      tool_name: 'RunCommand',
+      tool_name: 'run_shell_command',
       tool_input: null,
       permission_mode: 'yolo',
       session_id: 'test',

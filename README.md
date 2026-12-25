@@ -9,7 +9,7 @@
 
 ## What This Does
 
-RTK (Rust Token Killer) is a command-line proxy that compresses shell output before it reaches your AI agent. This Qwen Code extension integrates RTK directly into the hook system, so every `RunCommand` tool call that RTK supports gets automatically compressed.
+RTK (Rust Token Killer) is a command-line proxy that compresses shell output before it reaches your AI agent. This Qwen Code extension integrates RTK directly into the hook system, so every `run_shell_command` tool call that RTK supports gets automatically compressed.
 
 **Before RTK:** Agent reads 40 lines of `git status` output → 40 tokens × 4 = 160 tokens
 **After RTK:** Agent reads 5-line summary → 5 tokens × 4 = 20 tokens → **87% savings**
@@ -18,14 +18,18 @@ RTK (Rust Token Killer) is a command-line proxy that compresses shell output bef
 
 ```bash
 # 1. Install RTK (if not already installed)
+# Linux / macOS / WSL / Git Bash:
 curl -fsSL https://raw.githubusercontent.com/rtk-ai/rtk/refs/heads/master/install.sh | sh
+# Windows (native):
+winget install rtk-ai.rtk
 
 # 2. Clone this extension
 git clone git@github.com:catcherinthesty/qwen-rtk.git
 cd qwen-rtk
 
-# 3. Install (one command)
+# 3. Install (one command; bash — Linux/WSL)
 ./scripts/rtk-setup.sh
+# Windows (native): qwen extensions link . — see INSTALL.md
 
 # 4. Restart Qwen Code
 # The extension auto-discovers at ~/.qwen/extensions/rtk
@@ -35,7 +39,7 @@ cd qwen-rtk
 
 ```
 ┌─────────────────────────────────────────────────────┐
-│  Qwen Code Agent: RunCommand { command: "git status" }
+│  Qwen Code Agent: run_shell_command { command: "git status" }
 └──────────────────┬──────────────────────────────────┘
                    │
                    ▼

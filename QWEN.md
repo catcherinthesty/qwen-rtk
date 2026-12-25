@@ -11,7 +11,7 @@ output by up to 90%, saving tokens and context window space.
 
 ## How the integration works
 
-- **PreToolUse hook**: When you issue a `RunCommand` tool call, the RTK extension
+- **PreToolUse hook**: When you issue a `run_shell_command` tool call, the RTK extension
   checks if the command is supported by RTK and rewrites it to `rtk <command>`.
   If RTK is not installed or doesn't support the command, the original command
   runs unchanged — this is a zero-risk, fail-open integration.

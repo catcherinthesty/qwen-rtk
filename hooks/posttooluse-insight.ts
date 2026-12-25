@@ -6,12 +6,18 @@
  * the savings using `rtk gain` analytics.
  *
  * Integration with Qwen Code's hook system:
- * - Fires on PostToolUse events
+ * - Fires on PostToolUse events for the run_shell_command tool
  * - Checks if the command was rewritten by RTK
  * - If so, optionally displays a savings summary
+ *
+ * Env switches: QWEN_RTK_SAVINGS_REPORT=false disables the hint (default: on).
+ * Uses fd 0/1 for stdin/stdout — cross-platform.
  */
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
+
+// Qwen Code's shell tool name (the hooks docs match on ^run_shell_command$).
+const TOOL_NAME = 'run_shell_command';
 
 /**
  * Check if the tool input was rewritten by RTK.
@@ -22,6 +28,13 @@ function wasRewrittenByRtk(toolInput: unknown): boolean {
   }
   const input = toolInput as Record<string, unknown>;
   return input['_rtkRewritten'] === true;
+}
+
+/**
+ * QWEN_RTK_SAVINGS_REPORT gate (default: enabled).
+ */
+function isSavingsReportEnabled(): boolean {
+  return String(process.env.QWEN_RTK_SAVINGS_REPORT ?? 'true').toLowerCase() !== 'false';
 }
 
 /**
@@ -62,7 +75,8 @@ function getRtkSavings(): string | null {
  */
 export async function run(): Promise<void> {
   try {
-    const stdin = readFileSync('/dev/stdin', 'utf-8').trim();
+    // fd 0 instead of /dev/stdin — works on Windows too
+    const stdin = readFileSync(0, 'utf-8').trim();
     if (!stdin) {
       process.exit(0);
     }
@@ -80,13 +94,17 @@ export async function run(): Promise<void> {
 
     const input = parsed as Record<string, unknown>;
     const toolName = input['tool_name'];
-    if (toolName !== 'RunCommand') {
+    if (toolName !== TOOL_NAME) {
       process.exit(0);
     }
 
     const toolInput = input['tool_input'];
     if (!wasRewrittenByRtk(toolInput)) {
       // Command was not rewritten by RTK — nothing to report
+      process.exit(0);
+    }
+
+    if (!isSavingsReportEnabled()) {
       process.exit(0);
     }
 
@@ -101,7 +119,7 @@ export async function run(): Promise<void> {
           additionalContext: `💡 RTK saved tokens on this command. ${savings}`,
         },
       });
-      writeFileSync('/dev/stdout', output + '\n', 'utf-8');
+      process.stdout.write(output + '\n');
     }
   } catch (err) {
     // Fail open — never break the agent

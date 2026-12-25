@@ -4,7 +4,7 @@
 
 This extension integrates [RTK (Rust Token Killer)](https://github.com/rtk-ai/rtk) with Qwen Code. When active, it:
 
-1. **PreToolUse Hook**: Intercepts `RunCommand` tool calls and rewrites supported commands through RTK (`git status` → `rtk git status`)
+1. **PreToolUse Hook**: Intercepts `run_shell_command` tool calls and rewrites supported commands through RTK (`git status` → `rtk git status`)
 2. **PostToolUse Hook**: Optionally reports token savings after compressed commands
 3. **Graceful degradation**: If RTK isn't installed, all commands pass through unchanged — zero risk
 
@@ -56,7 +56,7 @@ rtk --version
 ls ~/.qwen/extensions/rtk/qwen-extension.json
 
 # Check hook output manually
-echo '{"tool_name":"RunCommand","tool_input":{"command":"git status"}}' | \
+echo '{"tool_name":"run_shell_command","tool_input":{"command":"git status"}}' | \
   node ~/.qwen/extensions/rtk/hooks/pretooluse-rtk.cjs
 ```
 
