@@ -271,7 +271,7 @@ describe('RTK Extension — Pure Functions', () => {
     it('returns correct extension metadata', () => {
       const config = getExtensionConfig();
       expect(config.name).toBe('rtk');
-      expect(config.version).toBe('1.0.0');
+      expect(config.version).toBe('1.0.2');
     });
 
     it('includes hooks', () => {

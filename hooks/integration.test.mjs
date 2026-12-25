@@ -8,7 +8,7 @@
  * RTK Hooks — End-to-End Integration Tests
  *
  * Spawns the actual hook scripts as subprocesses, pipes JSON payloads on stdin,
- * and verifies stdout output. Tests both the CJS and TS versions.
+ * and verifies stdout output.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -25,21 +25,7 @@ const POSTTOOLUSE_CJS = join(EXTENSION_DIR, 'hooks', 'posttooluse-insight.cjs');
 
 // --- Helpers ---
 
-interface HookPayload {
-  tool_name: string;
-  tool_input: Record<string, unknown>;
-  permission_mode: string;
-  session_id: string;
-  transcript_path: string;
-  cwd: string;
-  hook_event_name: string;
-  timestamp: string;
-}
-
-function makeRunCommandInput(
-  command: string,
-  extras: Record<string, unknown> = {},
-): HookPayload {
+function makeRunCommandInput(command, extras = {}) {
   return {
     tool_name: 'run_shell_command',
     tool_input: { command, description: 'test', ...extras },
@@ -52,13 +38,10 @@ function makeRunCommandInput(
   };
 }
 
-function spawnHook(
-  hookPath: string,
-  payload: HookPayload,
-): { status: number; stdout: string; stderr: string } {
+function spawnHook(hookPath, payload) {
   return spawnSync('node', [hookPath], {
     input: JSON.stringify(payload),
-    encoding: 'utf-8' as const,
+    encoding: 'utf-8',
     timeout: 15000,
     maxBuffer: 1024 * 1024,
   });
@@ -70,7 +53,7 @@ describe('PreToolUse Hook — End-to-End', () => {
   it('exits 0 for empty input', () => {
     const result = spawnSync('node', [PRETOOLUSE_CJS], {
       input: '',
-      encoding: 'utf-8' as const,
+      encoding: 'utf-8',
       timeout: 15000,
     });
     expect(result.status).toBe(0);
@@ -80,7 +63,7 @@ describe('PreToolUse Hook — End-to-End', () => {
   it('exits 0 for malformed JSON', () => {
     const result = spawnSync('node', [PRETOOLUSE_CJS], {
       input: '{ invalid',
-      encoding: 'utf-8' as const,
+      encoding: 'utf-8',
       timeout: 15000,
     });
     expect(result.status).toBe(0);
@@ -134,7 +117,7 @@ describe('PostToolUse Hook — End-to-End', () => {
   it('exits 0 for empty input', () => {
     const result = spawnSync('node', [POSTTOOLUSE_CJS], {
       input: '',
-      encoding: 'utf-8' as const,
+      encoding: 'utf-8',
       timeout: 15000,
     });
     expect(result.status).toBe(0);
@@ -185,7 +168,7 @@ describe('PostToolUse Hook — End-to-End', () => {
   it('never throws — always exits 0', () => {
     const result = spawnSync('node', [POSTTOOLUSE_CJS], {
       input: 'NOT JSON',
-      encoding: 'utf-8' as const,
+      encoding: 'utf-8',
       timeout: 15000,
     });
     expect(result.status).toBe(0);

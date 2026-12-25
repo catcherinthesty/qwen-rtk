@@ -10,6 +10,7 @@
 const { spawnSync } = require('node:child_process');
 const { join } = require('node:path');
 const { strict: assert } = require('node:assert');
+const { describe, it } = require('node:test');
 
 const HOOK_PATH = join(__dirname, 'posttooluse-insight.cjs');
 
