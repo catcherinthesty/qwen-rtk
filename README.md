@@ -39,7 +39,8 @@ cd qwen-rtk
 
 ```
 ┌─────────────────────────────────────────────────────┐
-│  Qwen Code Agent: run_shell_command { command: "git status" }
+│  Qwen Code Agent:                                   │
+│  run_shell_command { command: "git status" }        │
 └──────────────────┬──────────────────────────────────┘
                    │
                    ▼
