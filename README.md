@@ -1,7 +1,7 @@
 # RTK — Qwen Code Extension
 
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
-[![Qwen Code](https://img.shields.io/badge/Qwen--Code-Extension-v1.0.0-green)](https://github.com/qwen-code/qwen-code)
+[![Qwen Code](https://shields.io)](https://github.com/QwenLM/qwen-code)
 [![RTK](https://img.shields.io/badge/RTK-%E2%89%A50.40.0-brightgreen)](https://github.com/rtk-ai/rtk)
 [![Tests](https://github.com/catcherinthesty/qwen-rtk/actions/workflows/test.yml/badge.svg)](https://github.com/catcherinthesty/qwen-rtk/actions/workflows/test.yml)
 
