@@ -1,17 +1,17 @@
 {
   "name": "rtk",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "displayName": "RTK (Rust Token Killer)",
-  "description": "Compresses CLI command output before Qwen Code reads it, cutting tokens and cost. Intercepts RunCommand tool calls and rewrites supported commands through RTK.",
+  "description": "Compresses CLI command output before Qwen Code reads it, cutting tokens and cost. Intercepts run_shell_command tool calls and rewrites supported commands through RTK.",
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "RunCommand",
+        "matcher": "^run_shell_command$",
         "hooks": [
           {
             "type": "command",
             "command": "node",
-            "args": ["${extensionId}/hooks/pretooluse-rtk.cjs"],
+            "args": ["${extensionPath}${/}hooks${/}pretooluse-rtk.cjs"],
             "name": "rtk-PreToolUse-rewrite",
             "description": "Rewrite shell commands through RTK for token compression",
             "timeout": 10000,
@@ -22,12 +22,12 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "RunCommand",
+        "matcher": "^run_shell_command$",
         "hooks": [
           {
             "type": "command",
             "command": "node",
-            "args": ["${extensionId}/hooks/posttooluse-insight.cjs"],
+            "args": ["${extensionPath}${/}hooks${/}posttooluse-insight.cjs"],
             "name": "rtk-PostToolUse-insight",
             "description": "Report token savings after RTK-compressed commands",
             "timeout": 10000,
@@ -51,5 +51,5 @@
       "type": "string"
     }
   ],
-  "contextFileName": ["QWEN.md", "README.md"]
+  "contextFileName": "QWEN.md"
 }

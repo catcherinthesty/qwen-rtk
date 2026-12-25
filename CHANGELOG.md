@@ -31,6 +31,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.0.1] — 2026-12-25
+
+### Fixed
+- **Hooks never fired**: matcher and `tool_name` check used `RunCommand`; Qwen Code's shell tool is `run_shell_command` — corrected in `qwen-extension.json`, both hooks, the TS mirrors, tests, and docs
+- **Hook script path did not resolve**: `${extensionId}` is not a hydrated manifest variable — replaced with `${extensionPath}${/}` in `qwen-extension.json`
+- **Windows support**: hooks read `/dev/stdin` and wrote `/dev/stdout` (nonexistent on Windows, silently no-op) — switched to file descriptors 0/1
+- **Double execution**: `pretooluse-rtk.cjs` ran its logic twice (duplicate top-level block plus redeclared helpers) — deduplicated to a single `run()`
+- **Dead settings**: `QWEN_RTK_ENABLED`, `QWEN_RTK_SKIP_COMMANDS`, and `QWEN_RTK_SAVINGS_REPORT` were advertised in the manifest but never read by the hooks — now wired; `QWEN_RTK_FORCE_BYPASS` (documented in README/QWEN.md) implemented
+- **Bogus npm dependency**: removed `"rtk": ">=0.40.0"` — RTK ships as a Rust binary (winget/brew/install script), not an npm package; the name would have been a typosquat vector
+- **Context cost**: `contextFileName` no longer injects README.md into every request — QWEN.md only
+- **`pretooluse-rtk.ts` rewrite check always false**: `execFileSync` returns a string, but the code checked `result.status === 0` (always `undefined`), and it passed only the first word to `rtk hook check` — now checks for the `rtk ` prefix on full-token output, matching the `.cjs` behavior
+- `plugin.json`: referenced nonexistent `pretooluse-rtk.js` — corrected to `.cjs`; matcher corrected
+
+### Changed
+- Version bumped to 1.0.1; `peerDependencies.qwen-code` range corrected to `>=0.31.0`
+- README/INSTALL: added Windows install path (winget + `qwen extensions link`)
+
+---
+
 ## [1.0.0] — 2026-11-26
 
 ### Added

@@ -41,7 +41,7 @@ function makeRunCommandInput(
   extras: Record<string, unknown> = {},
 ): HookPayload {
   return {
-    tool_name: 'RunCommand',
+    tool_name: 'run_shell_command',
     tool_input: { command, description: 'test', ...extras },
     permission_mode: 'yolo',
     session_id: 'test-session',

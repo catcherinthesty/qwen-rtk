@@ -17,7 +17,7 @@ extension.
 Build a first-class Qwen Code extension that integrates RTK's compression engine
 directly into Qwen Code's hook system. The extension:
 
-1. Intercepts `RunCommand` tool calls via PreToolUse hooks
+1. Intercepts `run_shell_command` tool calls via PreToolUse hooks
 2. Rewrites supported commands through RTK (`git status` → `rtk git status`)
 3. Reports token savings via PostToolUse hooks
 4. Gracefully degrades when RTK is unavailable
@@ -28,7 +28,7 @@ directly into Qwen Code's hook system. The extension:
 ┌─────────────────────────────────────────────────────────┐
 │                    Qwen Code Agent                      │
 │                                                         │
-│   Tool: RunCommand                                      │
+│   Tool: run_shell_command                                │
 │   Input: { command: "git status" }                      │
 └──────────────────┬──────────────────────────────────────┘
                    │ PreToolUse event

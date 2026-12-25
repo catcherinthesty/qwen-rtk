@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "rtk",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "displayName": "RTK (Rust Token Killer)",
   "description": "Compresses CLI command output before Qwen Code reads it, cutting tokens and cost. Installs PreToolUse hooks that rewrite commands through rtk, and PostToolUse hooks that report savings.",
   "author": {
@@ -16,7 +16,7 @@
   "extensions": [
     {
       "name": "rtk",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "displayName": "RTK (Rust Token Killer)",
       "description": "Compresses CLI command output before Qwen Code reads it, cutting tokens and cost.",
       "hooks": {
@@ -24,12 +24,12 @@
           {
             "name": "rtk-rewrite-command",
             "description": "Rewrites shell commands through RTK for token compression",
-            "matcher": "RunCommand",
+            "matcher": "run_shell_command",
             "hooks": [
               {
                 "type": "command",
                 "command": "node",
-                "args": ["${extensionId}/hooks/pretooluse-rtk.js"],
+                "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/pretooluse-rtk.cjs"],
                 "name": "rtk-PreToolUse-rewrite",
                 "description": "Rewrite command through RTK",
                 "timeout": 30,

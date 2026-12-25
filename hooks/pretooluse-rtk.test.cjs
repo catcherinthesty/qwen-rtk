@@ -36,7 +36,7 @@ function runHook(payload) {
  */
 function makeRunCommandInput(command, extras = {}) {
   return {
-    tool_name: 'RunCommand',
+    tool_name: 'run_shell_command',
     tool_input: {
       command,
       description: 'test',
@@ -117,7 +117,7 @@ describe('PreToolUse Hook — parseHookInput validation', () => {
 
   it('passes through when tool_input is not an object', () => {
     const output = runHook({
-      tool_name: 'RunCommand',
+      tool_name: 'run_shell_command',
       tool_input: 'not-an-object',
       permission_mode: 'yolo',
       session_id: 'test',
@@ -131,7 +131,7 @@ describe('PreToolUse Hook — parseHookInput validation', () => {
 
   it('passes through when command is not a string', () => {
     const output = runHook({
-      tool_name: 'RunCommand',
+      tool_name: 'run_shell_command',
       tool_input: { command: 12345 },
       permission_mode: 'yolo',
       session_id: 'test',

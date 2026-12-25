@@ -1,16 +1,20 @@
 /**
- * RTK PreToolUse hook — rewrites RunCommand tool calls through Rust Token Killer.
+ * RTK PreToolUse hook — rewrites run_shell_command tool calls through Rust Token Killer.
  *
- * When Qwen Code's agent issues a RunCommand tool call, this hook intercepts it,
+ * When Qwen Code's agent issues a run_shell_command tool call, this hook intercepts it,
  * checks if RTK is installed and supports the command, and rewrites the command
  * to `rtk <original-command>` if so. This compresses the command output before
  * it reaches the agent's context window.
  *
  * Integration with Qwen Code's hook system:
- * - Fires on PreToolUse events for the RunCommand tool
+ * - Fires on PreToolUse events for the run_shell_command tool
  * - Reads the command from tool_input.command
  * - If RTK supports the command, returns the rewritten command via updatedInput
  * - If RTK is unavailable or the command is not supported, passes through unchanged
+ *
+ * Env switches: QWEN_RTK_ENABLED=false, QWEN_RTK_SKIP_COMMANDS="a b",
+ * QWEN_RTK_FORCE_BYPASS=true (same semantics as the .cjs hooks, which the
+ * manifest actually wires up). Uses fd 0/1 for stdin/stdout — cross-platform.
  */
 
 import { execFileSync } from 'node:child_process';
@@ -36,6 +40,9 @@ const SUPPORTED_PREFIXES = [
   'git ', 'ssh ', 'curl ', 'wget ',
 ];
 
+// Qwen Code's shell tool name (the hooks docs match on ^run_shell_command$).
+const TOOL_NAME = 'run_shell_command';
+
 /**
  * Check if rtk is available on PATH.
  */
@@ -53,20 +60,19 @@ function hasRtk(): boolean {
 
 /**
  * Ask RTK whether it has a filter for the given command.
- * `rtk hook check <cmd>` exits 0 if the command is rewritten, 1 otherwise.
+ * `rtk hook check <tokens...>` prints the rewritten command (starting with
+ * "rtk ") when supported; a missing rtk binary throws, so this single check
+ * also covers availability.
  */
 function rtkSupportsCommand(cmd: string): boolean {
   try {
-    // Extract the base command (first word) for the check
-    const baseCmd = cmd.trim().split(/\s+/)[0]!;
-    const result = execFileSync('rtk', ['hook', 'check', baseCmd], {
-      stdio: ['ignore', 'pipe', 'pipe'],
+    const result = execFileSync('rtk', ['hook', 'check', ...cmd.trim().split(/\s+/)], {
+      stdio: ['ignore', 'pipe', 'ignore'],
       timeout: 5000,
     });
-    // rtk hook check returns 0 when it will rewrite the command
-    return result.status === 0;
+    return result.toString().trim().startsWith('rtk ');
   } catch {
-    // If rtk check fails, assume no rewrite — safe fallback
+    // If rtk is missing or the check fails, assume no rewrite — safe fallback
     return false;
   }
 }
@@ -93,11 +99,27 @@ function shouldRewrite(cmd: string): boolean {
       return false;
     }
   }
-  // Skip commands with explicit output redirection (RTK compresses stdout anyway)
-  if (trimmed.includes('2>&1') || trimmed.includes('> /dev/null')) {
-    // Still rewrite — RTK handles these fine
-  }
   return true;
+}
+
+/**
+ * Env gates (same semantics as pretooluse-rtk.cjs).
+ */
+function isRtkEnabled(): boolean {
+  return String(process.env.QWEN_RTK_ENABLED ?? 'true').toLowerCase() !== 'false';
+}
+
+function isSkippedCommand(cmd: string): boolean {
+  const skip = String(process.env.QWEN_RTK_SKIP_COMMANDS ?? '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  const first = cmd.trim().split(/\s+/)[0] ?? '';
+  return skip.includes(first);
+}
+
+function isForceBypass(): boolean {
+  return String(process.env.QWEN_RTK_FORCE_BYPASS ?? 'false').toLowerCase() === 'true';
 }
 
 /**
@@ -105,8 +127,8 @@ function shouldRewrite(cmd: string): boolean {
  * Reads stdin as JSON with the hook input, returns the rewritten output.
  */
 export async function run(): Promise<void> {
-  // Read the hook input from stdin (Qwen Code's command hook convention)
-  const stdin = require('node:fs').readFileSync('/dev/stdin', 'utf-8').trim();
+  // Read the hook input from stdin via fd 0 (cross-platform, unlike /dev/stdin)
+  const stdin = require('node:fs').readFileSync(0, 'utf-8').trim();
   if (!stdin) {
     // No input — nothing to do
     process.exit(0);
@@ -126,8 +148,8 @@ export async function run(): Promise<void> {
 
   const input = parsed as Record<string, unknown>;
   const toolName = input['tool_name'];
-  if (toolName !== 'RunCommand') {
-    // Not a command execution — skip
+  if (toolName !== TOOL_NAME) {
+    // Not a shell command execution — skip
     process.exit(0);
   }
 
@@ -141,41 +163,48 @@ export async function run(): Promise<void> {
     process.exit(0);
   }
 
+  // Env gates
+  if (!isRtkEnabled()) process.exit(0);
+  if (isSkippedCommand(command)) process.exit(0);
+
   // Check if we should rewrite
   if (!shouldRewrite(command)) {
     process.exit(0);
   }
 
-  // Check if RTK is available
-  if (!hasRtk()) {
-    // RTK not installed — pass through unchanged
+  const rewritten = { ...(toolInput as Record<string, unknown>), _rtkRewritten: true };
+
+  if (isForceBypass()) {
+    rewritten['command'] = `rtk bypass ${command}`;
+    const bypassOutput = JSON.stringify({
+      continue: true,
+      decision: 'allow',
+      reason: 'rewritten through RTK',
+      hookSpecificOutput: { updatedInput: rewritten },
+    });
+    process.stdout.write(bypassOutput + '\n');
     process.exit(0);
   }
 
-  // Check if RTK supports this command
+  // Check if RTK supports this command (also covers rtk availability)
   if (!rtkSupportsCommand(command)) {
     process.exit(0);
   }
 
   // Rewrite the command through RTK
-  const rewritten = `rtk ${command}`;
+  rewritten['command'] = `rtk ${command}`;
 
-  // Output the rewritten command as JSON
+  // Output the rewritten command as JSON — Qwen Code's hook runner consumes stdout
   const output = JSON.stringify({
     continue: true,
     decision: 'allow',
     reason: 'rewritten through RTK',
     hookSpecificOutput: {
-      updatedInput: {
-        ...(toolInput as Record<string, unknown>),
-        command: rewritten,
-        _rtkRewritten: true,
-      },
+      updatedInput: rewritten,
     },
   });
 
-  // Write to stdout — Qwen Code's hook runner will consume this
-  require('node:fs').writeFileSync('/dev/stdout', output + '\n', 'utf-8');
+  process.stdout.write(output + '\n');
   process.exit(0);
 }
 

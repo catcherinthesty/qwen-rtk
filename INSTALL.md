@@ -51,7 +51,7 @@ Add to your Qwen Code settings (`.qwen/settings.json`):
 rtk gain
 
 # Test the extension hook
-echo '{"tool_name":"RunCommand","tool_input":{"command":"git status"}}' | \
+echo '{"tool_name":"run_shell_command","tool_input":{"command":"git status"}}' | \
   node ~/.qwen/extensions/rtk/hooks/pretooluse-rtk.cjs
 # Expected: {"continue":true,"decision":"allow","reason":"rewritten through RTK",...}
 ```

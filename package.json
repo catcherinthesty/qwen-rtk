@@ -1,6 +1,6 @@
 {
   "name": "@qwen-rtk/qwen-rtk",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "RTK (Rust Token Killer) extension for Qwen Code — compress CLI command output before your agent reads it",
   "type": "module",
   "main": "./rtk-extension.ts",
@@ -19,11 +19,11 @@
     "token",
     "compression",
     "cli",
-    "qwen-code",
-    "extension",
+    "proxy",
     "rust-token-killer",
+    "qwen-code",
     "agent",
-    "ai-coding"
+    "extension"
   ],
   "author": {
     "name": "John Heinen",
@@ -33,7 +33,6 @@
   "license": "Apache-2.0",
   "homepage": "https://github.com/catcherinthesty/qwen-rtk",
   "repository": {
-    "type": "git",
     "url": "git+ssh://git@git.catcherinthesty.com:2222/catcherinthesty/qwen-rtk.git",
     "directory": "qwen-code/extensions/rtk"
   },
@@ -46,14 +45,14 @@
         {
           "name": "rtk-rewrite-command",
           "description": "Rewrite shell commands through RTK for token compression",
-          "matcher": "RunCommand"
+          "matcher": "run_shell_command"
         }
       ],
       "PostToolUse": [
         {
           "name": "rtk-report-savings",
           "description": "Report token savings after RTK-compressed commands",
-          "matcher": "RunCommand"
+          "matcher": "run_shell_command"
         }
       ]
     },
@@ -70,11 +69,8 @@
       }
     }
   },
-  "dependencies": {
-    "rtk": ">=0.40.0"
-  },
   "peerDependencies": {
-    "qwen-code": ">=1.0.0"
+    "qwen-code": ">=0.31.0"
   },
   "engines": {
     "node": ">=18.0.0"

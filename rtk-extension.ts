@@ -6,7 +6,7 @@
  * (Rust Token Killer) for token compression.
  *
  * The extension uses Qwen Code's hook system:
- * - PreToolUse: Rewrites RunCommand calls through RTK
+ * - PreToolUse: Rewrites run_shell_command calls through RTK
  * - PostToolUse: Reports savings summaries
  *
  * Exports pure functions for unit testing:
@@ -175,7 +175,7 @@ export function getHooks(): Record<string, HookDefinition[]> {
   // PreToolUse hook: rewrite commands through RTK
   hooks[HookEventName.PreToolUse] = [
     {
-      matcher: 'RunCommand',
+      matcher: 'run_shell_command',
       sequential: false,
       hooks: [
         {
@@ -184,10 +184,10 @@ export function getHooks(): Record<string, HookDefinition[]> {
           description:
             'Rewrite shell commands through RTK for token compression',
           callback: async (input, context) => {
-            // Only process RunCommand tool calls
+            // Only process run_shell_command tool calls
             if (
               typeof input.tool_name !== 'string' ||
-              input.tool_name !== 'RunCommand'
+              input.tool_name !== 'run_shell_command'
             ) {
               return { continue: true };
             }
@@ -259,7 +259,7 @@ export function getHooks(): Record<string, HookDefinition[]> {
   // PostToolUse hook: optionally report savings
   hooks[HookEventName.PostToolUse] = [
     {
-      matcher: 'RunCommand',
+      matcher: 'run_shell_command',
       sequential: false,
       hooks: [
         {
